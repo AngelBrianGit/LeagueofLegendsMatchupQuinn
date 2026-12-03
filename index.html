@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quinn Build Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE everyday tool for a League player: quick, confident, data-backed
+   IDEA the in-game recommended-items shop panel crossed with Valor's flight line across Demacia's blue
+   PICTURE the build path itself, large: eight item slots joined by a flight line, each with its reason
+   COLOUR white ground, Demacian royal blue band, steel support, gold for the pick, crimson for danger
+   TYPE Cinzel (Demacian lettering) for title and item slots + Inter for everything read
+   LAYOUT blue band: title + enemy-team picker, then the path full width; below, matchup / runes / why in columns; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1220);--ink:light-dark(#0f1830,#e9eef8);--mute:light-dark(#56607a,#9aa6c0);--blue:#16357a;--blue2:light-dark(#1d4499,#2b5ccc);--steel:light-dark(#e6ecf6,#16223b);--line:light-dark(#d3dbea,#26365a);--gold:#d9a514;--goldsoft:light-dark(#fff4d1,#3a3010);--red:#c8323a;--green:#178a55;--card:light-dark(#ffffff,#101a2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,44px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--blue);color:#fff;padding-bottom:28px}
+h1{font:700 clamp(30px,4.6vw,48px)/1.05 Cinzel,Georgia,serif;letter-spacing:-.01em;margin:0 0 6px}
+.sub{color:#c9d6f2;margin:0 0 20px;max-width:70ch}
+.controls{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:14px 22px;align-items:end}
+.seg{display:flex;flex-wrap:wrap;border:1px solid #4a6bb3;border-radius:10px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:10px 16px;min-height:44px;font-weight:600;color:#dce6fb;display:flex;align-items:center}
+.seg button[aria-pressed=true]{background:#fff;color:var(--blue)}
+.seg button:focus-visible,.slot input:focus-visible,.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.lbl{display:block;font-size:13px;color:#b9c8ea;margin-bottom:6px;font-weight:500}
+.team{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.slot input{width:100%;font:16px Inter,sans-serif;padding:10px 10px;min-height:44px;border-radius:8px;border:1px solid #4a6bb3;background:#0f2a66;color:#fff}
+.slot input::placeholder{color:#8ea3d3}
+.slot.lane input{background:#fff;color:var(--blue);border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
+.slot .lbl b{color:var(--gold);font-weight:600}
+.row2{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.btn{all:unset;cursor:pointer;padding:9px 14px;min-height:44px;display:inline-flex;align-items:center;border-radius:8px;font-weight:600;font-size:15px}
+.btn.ghost{border:1px solid #4a6bb3;color:#dce6fb}
+.btn.solid{background:var(--gold);color:#1b1400}
+.note{font-size:13px;color:#b9c8ea}
+/* build path */
+.pathband{background:linear-gradient(var(--blue) 0 60px,var(--bg) 60px)}
+.path{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 18px 18px;box-shadow:0 10px 30px rgba(10,25,60,.12)}
+.path h2{font:700 22px/1.2 Cinzel,Georgia,serif;margin:0 0 4px}
+.verdict{color:var(--mute);margin:0 0 16px}
+.nodes{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
+.flight{position:absolute;left:0;top:34px;width:100%;height:40px;pointer-events:none;z-index:0}
+.node{z-index:1}
+.node{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.hex{width:62px;height:62px;display:grid;place-items:center;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);font:700 18px Cinzel,serif;color:#fff;background:var(--c,#3b4f7d);position:relative}
+.node.key .hex{outline:none;box-shadow:none}
+.node.key .hex::after{content:"";position:absolute;inset:4px;clip-path:inherit;border:0;background:transparent}
+.node .step{font-size:13px;color:var(--mute);font-weight:600}
+.node .nm{font:600 14px/1.2 Inter,sans-serif}
+.node .why{font-size:13px;color:var(--mute);line-height:1.3}
+.chip{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 7px;border-radius:99px;background:var(--steel);color:var(--ink);white-space:nowrap}
+.chip.otp{background:var(--goldsoft)}
+.chip.rule{background:light-dark(#fde3e4,#3b1418);color:light-dark(#8a1c22,#ffb3b8)}
+.chip.dp{background:light-dark(#dde7fb,#1a2c55)}
+/* panels */
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.panel h3{font:700 18px/1.2 Cinzel,Georgia,serif;margin:0 0 12px}
+.big{font:700 clamp(30px,4vw,40px)/1 Inter,sans-serif;white-space:nowrap}
+.rate{display:inline-block;padding:3px 10px;border-radius:99px;font-weight:700;font-size:14px}
+.r-Hard{background:#f8cbad;color:#5b1a00}.r-Even{background:#fff2cc;color:#5a4400}.r-Favored{background:#d8f0dc;color:#0f4d26}.r-Easy{background:#a9d08e;color:#123b00}.r-none{background:var(--steel);color:var(--mute)}
+dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:12px 0 0;font-size:15px}
+dt{color:var(--mute)}dd{margin:0;font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.warn{margin-top:12px;padding:10px 12px;border-radius:10px;background:light-dark(#fdecec,#3a1216);color:light-dark(#7d151b,#ffc2c6);font-size:14.5px}
+.good{margin-top:12px;padding:10px 12px;border-radius:10px;background:light-dark(#e5f5ec,#0f2c1e);color:light-dark(#0f4d2c,#b6f0cf);font-size:14.5px}
+.skills{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:3px;margin-top:8px}
+.skills div{text-align:center;font-weight:700;font-size:13px;padding:6px 0;border-radius:5px;background:var(--steel)}
+.skills .Q{background:#2b5ccc;color:#fff}.skills .W{background:#178a55;color:#fff}.skills .E{background:#8a4fd1;color:#fff}.skills .R{background:var(--gold);color:#1b1400}
+.lvls{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:3px;font-size:11.5px;color:var(--mute);text-align:center}
+ul.why{margin:0;padding-left:18px}ul.why li{margin:0 0 9px}
+.bars{display:grid;gap:8px;margin-top:6px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2em;gap:8px;align-items:center;font-size:14px}
+.bar i{display:block;height:10px;border-radius:5px;background:var(--steel);overflow:hidden}
+.bar i b{display:block;height:100%;background:var(--blue2)}
+.bar span:last-child{text-align:right;font-weight:600}
+footer{color:var(--mute);font-size:13.5px}
+footer a{color:inherit}
+.empty{color:var(--mute)}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid .panel:last-child{grid-column:1/-1}}
+@media(max-width:860px){.controls{grid-template-columns:auto auto}.teamwrap{grid-column:1/-1}.nodes{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:18px}.flight{display:none}}
+@media(max-width:600px){.controls{grid-template-columns:minmax(0,1fr)}.seg button{flex:1;justify-content:center}.team{grid-template-columns:repeat(2,minmax(0,1fr))}.team .slot.lane{grid-column:1/-1}.grid{grid-template-columns:minmax(0,1fr)}.nodes{grid-template-columns:repeat(2,minmax(0,1fr))}.skills div{font-size:11px}.lvls{font-size:10px}}
+@media(prefers-reduced-motion:no-preference){.flight path.fly{stroke-dasharray:6 9;animation:fly 1.6s linear infinite}@keyframes fly{to{stroke-dashoffset:-30}}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>Quinn build planner</h1>
+  <p class="sub" id="sub">Pick your role, region and the enemy team. The build path updates from Diamond+ matchup data and high-elo Quinn one-trick games.</p>
+  <form class="controls" id="f" autocomplete="off">
+   <div><span class="lbl">Your role</span><div class="seg" id="role" role="group" aria-label="Role"></div></div>
+   <div><span class="lbl">Region</span><div class="seg" id="region" role="group" aria-label="Region"></div></div>
+   <div class="teamwrap"><span class="lbl">Enemy team</span><div class="team" id="team"></div></div>
+  </form>
+  <div class="row2">
+   <button class="btn solid" id="copy" type="button">Copy build</button>
+   <button class="btn ghost" id="ex" type="button">Load example team</button>
+   <button class="btn ghost" id="clear" type="button">Clear enemies</button>
+   <span class="note" id="status">Loading data…</span>
+  </div>
+ </div>
+</header>
+<section class="band pathband" style="padding-top:0">
+ <div class="wrap"><div class="path">
+  <h2 id="pathTitle">Build path</h2>
+  <p class="verdict" id="verdict"></p>
+  <div class="nodes" id="nodes"><svg class="flight" id="flight" aria-hidden="true"></svg></div>
+ </div></div>
+</section>
+<section class="band" style="padding-top:0">
+ <div class="wrap grid">
+  <div class="panel" id="pMatch"><h3>Matchup</h3></div>
+  <div class="panel" id="pRunes"><h3>Runes, spells, skills</h3></div>
+  <div class="panel" id="pWhy"><h3>Why this build</h3></div>
+ </div>
+</section>
+<footer class="band" style="padding-top:0"><div class="wrap" id="foot"></div></footer>
+<datalist id="champs"></datalist>
+<script>
+{
+// ---------- champion profiles: class : damage : flags (H heals, C heavy CC) ----------
+const CH=`Aatrox:Bruiser:AD:H|Ahri:Mage:AP|Akali:Assassin:AP|Akshan:Marksman:AD|Alistar:Tank:AP:C|Ambessa:Bruiser:AD:H|Amumu:Tank:AP:C|Anivia:Mage:AP:C|Annie:Mage:AP:C|Aphelios:Marksman:AD|Ashe:Marksman:AD:C|Aurelion Sol:Mage:AP|Aurora:Mage:AP|Azir:Mage:AP|Bard:Enchanter:AP:C|Bel'Veth:Duelist:AD|Blitzcrank:Tank:AP:C|Brand:Mage:AP|Braum:Tank:AD:C|Briar:Bruiser:AD:H|Caitlyn:Marksman:AD|Camille:Bruiser:AD|Cassiopeia:Mage:AP|Cho'Gath:Tank:AP:HC|Corki:Marksman:MX|Darius:Bruiser:AD:H|Diana:Assassin:AP|Dr. Mundo:Tank:AD:H|Draven:Marksman:AD|Ekko:Assassin:AP|Elise:Assassin:AP|Evelynn:Assassin:AP|Ezreal:Marksman:AD|Fiddlesticks:Mage:AP:HC|Fiora:Duelist:AD:H|Fizz:Assassin:AP|Galio:Tank:AP:C|Gangplank:Duelist:AD:H|Garen:Bruiser:AD|Gnar:Bruiser:AD:C|Gragas:Bruiser:AP:C|Graves:Marksman:AD|Gwen:Bruiser:AP:H|Hecarim:Bruiser:AD:C|Heimerdinger:Mage:AP|Hwei:Mage:AP|Illaoi:Bruiser:AD:H|Irelia:Duelist:AD:H|Ivern:Enchanter:AP|Janna:Enchanter:AP|Jarvan IV:Bruiser:AD:C|Jax:Duelist:MX|Jayce:Marksman:AD|Jhin:Marksman:AD|Jinx:Marksman:AD|K'Sante:Tank:AD:C|Kai'Sa:Marksman:MX|Kalista:Marksman:AD|Karma:Enchanter:AP|Karthus:Mage:AP|Kassadin:Assassin:AP|Katarina:Assassin:AP|Kayle:Mage:MX|Kayn:Assassin:AD:H|Kennen:Mage:AP:C|Kha'Zix:Assassin:AD|Kindred:Marksman:AD|Kled:Bruiser:AD|Kog'Maw:Marksman:MX|LeBlanc:Assassin:AP|Lee Sin:Bruiser:AD|Leona:Tank:AP:C|Lillia:Mage:AP|Lissandra:Mage:AP:C|Locke:Bruiser:AD|Lucian:Marksman:AD|Lulu:Enchanter:AP|Lux:Mage:AP|Malphite:Tank:AP:C|Malzahar:Mage:AP:C|Maokai:Tank:AP:C|Master Yi:Duelist:AD:H|Mel:Mage:AP|Milio:Enchanter:AP|Miss Fortune:Marksman:AD|Mordekaiser:Bruiser:AP:H|Morgana:Mage:AP:C|Naafiri:Assassin:AD|Nami:Enchanter:AP|Nasus:Bruiser:AD:H|Nautilus:Tank:AP:C|Neeko:Mage:AP:C|Nidalee:Assassin:AP|Nilah:Marksman:AD:H|Nocturne:Assassin:AD|Nunu & Willump:Tank:AP:HC|Olaf:Bruiser:AD:H|Orianna:Mage:AP|Ornn:Tank:MX:C|Pantheon:Assassin:AD|Poppy:Tank:AD:C|Pyke:Assassin:AD|Qiyana:Assassin:AD|Rakan:Enchanter:AP:C|Rammus:Tank:AP:C|Rek'Sai:Bruiser:AD|Rell:Tank:AP:C|Renata Glasc:Enchanter:AP|Renekton:Bruiser:AD:H|Rengar:Assassin:AD|Riven:Bruiser:AD|Rumble:Bruiser:AP|Ryze:Mage:AP|Samira:Marksman:AD:H|Sejuani:Tank:AP:C|Senna:Marksman:AD:H|Seraphine:Enchanter:AP|Sett:Bruiser:AD|Shaco:Assassin:AD|Shen:Tank:MX:C|Shyvana:Bruiser:MX|Singed:Tank:AP|Sion:Tank:AD:C|Sivir:Marksman:AD|Skarner:Tank:MX:C|Smolder:Marksman:MX|Sona:Enchanter:AP|Soraka:Enchanter:AP:H|Swain:Mage:AP:H|Sylas:Bruiser:AP:H|Syndra:Mage:AP|Tahm Kench:Tank:AP:H|Taliyah:Mage:AP|Talon:Assassin:AD|Taric:Enchanter:MX:C|Teemo:Mage:AP|Thresh:Tank:AD:C|Tristana:Marksman:AD|Trundle:Duelist:AD:H|Tryndamere:Duelist:AD:H|Twisted Fate:Mage:AP|Twitch:Marksman:AD|Udyr:Bruiser:MX|Urgot:Bruiser:AD|Varus:Marksman:MX|Vayne:Marksman:AD|Veigar:Mage:AP|Vel'Koz:Mage:AP|Vex:Mage:AP|Vi:Bruiser:AD:C|Viego:Duelist:AD:H|Viktor:Mage:AP|Vladimir:Mage:AP:H|Volibear:Bruiser:MX:H|Warwick:Bruiser:MX:H|Wukong:Bruiser:AD:C|Xayah:Marksman:AD|Xerath:Mage:AP|Xin Zhao:Duelist:AD|Yasuo:Duelist:AD|Yone:Duelist:MX|Yorick:Bruiser:AD|Yunara:Marksman:AD|Yuumi:Enchanter:AP:H|Zaahen:Bruiser:AD|Zac:Tank:AP:HC|Zed:Assassin:AD|Zeri:Marksman:AD|Ziggs:Mage:AP|Zilean:Enchanter:AP|Zoe:Mage:AP|Zyra:Mage:AP`
+ .split('|').map(s=>{const [n,c,d,f='']=s.split(':');return {n,c,d,h:f.includes('H'),cc:f.includes('C')}});
+const CMAP=Object.fromEntries(CH.map(c=>[c.n.toLowerCase(),c]));
+const BOOTS=new Set(["Boots of Swiftness","Berserker's Greaves","Plated Steelcaps","Mercury's Treads","Gluttonous Greaves","Ionian Boots of Lucidity","Swiftmarch","Armored Advance","Chainlaced Crushers","Gunmetal Greaves"]);
+const COL={"Profane Hydra":"#7a2e2e","Hubris":"#6b3d8f","Umbral Glaive":"#3a3a52","The Collector":"#a1781a","Edge of Night":"#2d2a4a","Lord Dominik's Regards":"#8a5a1b","Mortal Reminder":"#7a1f2f","Infinity Edge":"#b38b16","Kraken Slayer":"#1f6f7a","Stormrazor":"#2f5fb3","Blade of The Ruined King":"#1f5a3a","Immortal Shieldbow":"#9a6a12","Guardian Angel":"#c49a2c","Maw of Malmortius":"#5a2a6b","Serpent's Fang":"#2f6b3a","Hexoptics C44":"#4a5a7a"};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=x=>x==null?'—':Math.round(x*100)+'%';
+const pct1=x=>x==null?'—':(x*100).toFixed(1)+'%';
+const signed=x=>x==null?'—':(x>0?'+':'')+Math.round(x).toLocaleString();
+const mmss=s=>s==null?'—':Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
+const ini=n=>n.split(/[\s']+/).filter(w=>w&&!/^(of|the)$/i.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+const ROLES=["Top","Jungle","Middle"],REGIONS=["NA","EUW","KR"],POS=["Top","Jungle","Mid","Bot","Support"];
+const LANE={Top:0,Jungle:1,Middle:2};
+let D=null;
+const st={role:"Top",region:"NA",team:["","","","",""]};
+try{Object.assign(st,JSON.parse(localStorage.getItem('qbp')||'{}'))}catch(e){}
+const EXAMPLE=["Irelia","Qiyana","Ahri","Jinx","Leona"];
+const $=id=>document.getElementById(id);
+
+function seg(el,opts,key){el.innerHTML=opts.map(o=>`<button type="button" aria-pressed="${st[key]===o}" data-v="${esc(o)}">${o==='Middle'?'Mid':esc(o)}</button>`).join('');
+ el.onclick=e=>{const b=e.target.closest('button');if(!b)return;st[key]=b.dataset.v;render()}}
+function team(){const lane=LANE[st.role];$('team').innerHTML=POS.map((p,i)=>`<label class="slot${i===lane?' lane':''}"><span class="lbl">${esc(p)}${i===lane?' · <b>lane opponent</b>':''}</span><input id="e${i}" list="champs" placeholder="Champion" value="${esc(st.team[i]||'')}"></label>`).join('');
+ POS.forEach((p,i)=>{$('e'+i).onchange=e=>{const v=canon(e.target.value);st.team[i]=v;e.target.value=v;render(false)}})}
+function canon(v){const c=CMAP[(v||'').trim().toLowerCase()];return c?c.n:(v||'').trim()}
+const prof=n=>CMAP[(n||'').toLowerCase()];
+
+function comp(){const es=st.team.filter(Boolean).map(prof).filter(Boolean);
+ const c={n:es.length,ap:0,ad:0,tank:0,heal:0,ass:0,adAss:0,apAss:0,autos:0,cc:0};
+ for(const e of es){if(e.d==='AP')c.ap++;else if(e.d==='AD')c.ad++;else{c.ap+=.5;c.ad+=.5}
+  if(e.c==='Tank')c.tank++;if(e.h)c.heal++;if(e.c==='Assassin'){c.ass++;e.d==='AP'?c.apAss++:c.adAss++}
+  if(e.c==='Marksman'||e.c==='Duelist')c.autos++;if(e.cc)c.cc++}
+ return c}
+
+function optStat(B,item){for(const k of ['i4','i5','i6'])for(const o of B[k]||[])if(o.item===item&&o.wr!=null)return {wr:o.wr,g:o.games,slot:k.slice(1)};return null}
+function seasonStat(role,cat,item){const S=D.otp_season[role==='Middle'?'Top':role];const row=S&&S[cat]&&S[cat].find(r=>r.name===item);return row&&row.recent_games?{wr:row.recent_wr,g:row.recent_games}:null}
+
+function plan(){
+ const role=st.role,B=D.builds[role][st.region],lane=LANE[role],opp=st.team[lane],P=prof(opp),c=comp();
+ const O=(D.otp_matchups[role]||{})[opp];
+ const why=[];const tag=(t,cls)=>`<span class="chip ${cls}">${t}</span>`;
+ const DP=tag('D+ 16.23','dp'),OT=tag('One-tricks','otp'),RU=tag('Comp rule','rule');
+ const core=(B.core||[]).filter(x=>!BOOTS.has(x));
+ // start
+ const start=(B.start||'').replace(/\s*\(.*\)/,'').replace(/ \+ \d? ?Health Potions?| \+ Refillable Potion| \+ Health Potion/g,'').trim()||"Doran's Blade";
+ // first item
+ let first=core[0]||'Profane Hydra',firstWhy=`Most-built first item in ${st.region} Diamond+`,firstTag=DP;
+ if(O&&O.first&&O.first.item){first=O.first.item;firstWhy=`One-tricks' usual first item vs ${opp} (${pct(O.first.share)} of ${O.games} games, ${pct(O.first.wr)} WR)`;firstTag=OT;
+  if(O.best_first&&O.best_first.games>=8&&O.best_first.wr>=(O.first.wr||0)+.05&&O.best_first.item!==O.first.item){first=O.best_first.item;firstWhy=`Best-performing first item vs ${opp}: ${pct(O.best_first.wr)} over ${O.best_first.games} one-trick games (usual ${O.first.item} is ${pct(O.first.wr)})`}}
+ why.push([firstTag,`<b>${esc(first)}</b> first: ${esc(firstWhy)}.`]);
+ // boots
+ let boots=(B.core||[]).find(x=>BOOTS.has(x))||'Boots of Swiftness',bootsWhy=`${st.region} Diamond+ core boots`,bootsTag=DP;
+ if(c.ap>=3||(c.cc>=3&&c.ap>=2)){boots="Mercury's Treads";bootsWhy=`enemy team is magic-heavy (${c.ap} AP threats, ${c.cc} heavy CC)`;bootsTag=RU}
+ else if(c.autos>=2&&c.ap<=1){boots="Plated Steelcaps";bootsWhy=`${c.autos} auto-attack carries and little magic damage`;bootsTag=RU}
+ else if(O&&O.best_boots&&O.best_boots.games>=8){boots=O.best_boots.item;bootsWhy=`best boots vs ${opp} among one-tricks (${pct(O.best_boots.wr)} over ${O.best_boots.games})`;bootsTag=OT}
+ why.push([bootsTag,`<b>${esc(boots)}</b>: ${esc(bootsWhy)}.`]);
+ // items 2-3
+ const forced=[];
+ if(c.tank>=2||(P&&P.c==='Tank')){forced.push(["Lord Dominik's Regards",`${c.tank} tank${c.tank===1?'':'s'} on the enemy team${P&&P.c==='Tank'?' including your lane opponent':''}: armor pen early`])}
+ if(c.ass>=2||c.cc>=3||(P&&P.c==='Assassin')){forced.push(["Edge of Night",`spell shield vs ${c.ass} assassin${c.ass===1?'':'s'} / ${c.cc} heavy-CC champion${c.cc===1?'':'s'}`])}
+ if(c.heal>=2||(P&&P.h&&role==='Top')){forced.push(["Mortal Reminder",`anti-heal vs ${c.heal} healing champion${c.heal===1?'':'s'}; buy Executioner's Calling early`])}
+ const pool=[...core.slice(1),O&&O.second,"The Collector","Edge of Night","Lord Dominik's Regards"].filter(x=>x&&!BOOTS.has(x));
+ const picked=[first];const take=(it)=>{if(it&&!picked.includes(it)){picked.push(it);return true}return false};
+ for(const [it,r] of forced){if(picked.length>=3)break;if(take(it))why.push([RU,`<b>${esc(it)}</b> by item ${picked.length}: ${esc(r)}.`])}
+ for(const it of pool){if(picked.length>=3)break;if(take(it)){const s=seasonStat(role,picked.length===2?'2nd item':'3rd item',it);why.push([s?OT:DP,`<b>${esc(it)}</b> item ${picked.length}: ${s?`one-tricks build it ${picked.length===2?'2nd':'3rd'} in ${s.g} recent games (${pct(s.wr)} WR)`:`standard ${st.region} Diamond+ core`}.`])}}
+ // items 4-6
+ let def="Guardian Angel",defWhy="safety for the late game",defTag=DP;
+ if(c.ap>=3||c.apAss>=1){def="Maw of Malmortius";defWhy=`magic burst (${c.ap} AP${c.apAss?`, ${c.apAss} AP assassin`:''})`;defTag=RU}
+ else if(c.adAss>=2||c.autos>=2){def="Immortal Shieldbow";defWhy=`physical burst/auto-attackers (${c.adAss} AD assassins, ${c.autos} auto carries)`;defTag=RU}
+ const late=[];if(!picked.includes('Infinity Edge'))late.push('Infinity Edge');
+ if(c.tank>=1&&!picked.includes("Lord Dominik's Regards"))late.push("Lord Dominik's Regards");
+ for(const k of ['i4','i5','i6'])for(const o of [...(B[k]||[])].sort((a,b)=>(b.games||0)-(a.games||0)))late.push(o.item);
+ late.push("Lord Dominik's Regards","Edge of Night","Immortal Shieldbow");
+ const lateP=[];for(const it of late){if(lateP.length>=2)break;if(it!==def&&!picked.includes(it)&&!lateP.includes(it)&&!BOOTS.has(it))lateP.push(it)}
+ lateP.push(def);
+ lateP.forEach((it,i)=>{const s=optStat(B,it);if(it===def)why.push([defTag,`<b>${esc(it)}</b> last: ${esc(defWhy)}.`]);else why.push([s?DP:RU,`<b>${esc(it)}</b> item ${4+i}: ${s?`${pct(s.wr)} as item ${s.slot} over ${s.g} ${st.region} Diamond+ games`:'completes the crit/lethality damage'}.`])});
+ // runes & spells
+ const SS=D.otp_season[role==='Middle'?'Top':role]||{};
+ let ks=(SS.Keystone||[]).slice().sort((a,b)=>(b.recent_games||0)-(a.recent_games||0))[0]?.name||'Electrocute',ksWhy='most-used by one-tricks on recent patches',ksAlt=null;
+ if(role==='Middle'){ks=/Precision/.test(B.runes)?'Press the Attack':'Electrocute';ksWhy=`${st.region} Diamond+ mid rune page (${B.runes})`}
+ if(O&&O.keystone&&O.keystone.name){ks=O.keystone.name;ksWhy=`one-tricks' main keystone vs ${opp} (${pct(O.keystone.share)}, ${pct(O.keystone.wr)} WR)`;
+  if(O.best_keystone&&O.best_keystone.item!==ks&&O.best_keystone.games>=8&&O.best_keystone.wr>=(O.keystone.wr||0)+.05)ksAlt=`${O.best_keystone.item} did better: ${pct(O.best_keystone.wr)} over ${O.best_keystone.games}`}
+ const spells=role==='Jungle'?'Smite + Flash':'Ignite + Flash';
+ const spellAlt=role!=='Jungle'&&P&&(P.c==='Duelist'||P.c==='Assassin')?'Exhaust + Flash is the common swap vs this all-in':null;
+ return {start,boots,items:picked,late:lateP,why,ks,ksWhy,ksAlt,spells,spellAlt,skills:(B.skill_order||'').split(' · '),prio:B.skill_priority,runes:B.runes,opp,P,O,c,B}
+}
+
+function nodeHTML(step,item,why,key){const col=BOOTS.has(item)?'#5a4630':(COL[item]||'#3b4f7d');
+ return `<div class="node${key?' key':''}"><div class="step">${esc(step)}</div><div class="hex" style="--c:${col}" aria-hidden="true">${esc(ini(item))}</div><div class="nm">${esc(item)}</div>${why?`<div class="why">${why}</div>`:''}</div>`}
+function drawFlight(){const s=$('flight');const W=s.clientWidth;if(!W)return;const n=8,step=W/n;let d=`M ${step/2} 20`;for(let i=1;i<n;i++){const x=step/2+i*step,px=x-step/2;d+=` Q ${px} ${i%2?2:38} ${x} 20`}
+ s.setAttribute('viewBox',`0 0 ${W} 40`);s.innerHTML=`<path d="${d}" fill="none" stroke="var(--line)" stroke-width="4"/><path class="fly" d="${d}" fill="none" stroke="var(--gold)" stroke-width="2.5"/>`}
+
+function render(full=true){
+ try{localStorage.setItem('qbp',JSON.stringify(st))}catch(e){}
+ seg($('role'),ROLES,'role');seg($('region'),REGIONS,'region');if(full)team();
+ if(!D)return;
+ const x=plan(),B=x.B;
+ const statLine=(it,slot)=>{const s=optStat(B,it)||seasonStat(st.role,slot,it);return s?`<span class="chip">${pct(s.wr)} · ${s.g.toLocaleString()} g</span>`:''};
+ $('pathTitle').textContent=x.opp?`Build path vs ${x.opp}`:`Build path (${st.role==='Middle'?'Mid':st.role}, ${st.region})`;
+ const M=(D.matchups[st.role]||[]).find(m=>m.opp===x.opp);
+ $('verdict').textContent=x.opp?(M&&M.wr!=null?`Quinn wins ${pct1(M.wr)} of ${M.games} Diamond+ games vs ${x.opp} on patch 16.23.`:`No Diamond+ sample for ${x.opp} yet; using the ${st.region} core build plus team-comp rules.`):`Add your lane opponent and the enemy team to tailor it. Showing the ${st.region} Diamond+ core build.`;
+ const nodes=[['Start',x.start,''],['Item 1',x.items[0],statLine(x.items[0],'1st item')],['Boots',x.boots,statLine(x.boots,'Boots')],['Item 2',x.items[1],statLine(x.items[1],'2nd item')],['Item 3',x.items[2],statLine(x.items[2],'3rd item')],['Item 4',x.late[0],statLine(x.late[0],'')],['Item 5',x.late[1],statLine(x.late[1],'')],['Item 6',x.late[2],statLine(x.late[2],'')]];
+ $('nodes').innerHTML='<svg class="flight" id="flight" aria-hidden="true"></svg>'+nodes.map(([s,i,w],k)=>nodeHTML(s,i||'—',w,k===1)).join('');
+ drawFlight();
+ // matchup panel
+ const th=D.thresholds,rating=M&&M.d2!=null?(M.d2<th.hard?'Hard':M.d2<th.even?'Even':M.d2<th.favored?'Favored':'Easy'):null;
+ const FB=st.role==='Top'?D.first_blood[x.opp]:null,EG=st.role==='Top'?D.early_game[x.opp]:null,O=x.O;
+ let h=`<h3>Matchup</h3>`;
+ if(!x.opp)h+=`<p class="empty">Enter your lane opponent in the highlighted slot.</p>`;
+ else{h+=`<div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap"><span class="big">${M&&M.wr!=null?pct1(M.wr):'—'}</span><span class="rate r-${rating||'none'}">${rating||'No D+ data'}</span></div>
+ <dl><dt>Diamond+ games (16.23)</dt><dd>${M&&M.games?M.games.toLocaleString():'—'}</dd><dt>Δ2 vs expected</dt><dd>${M&&M.d2!=null?(M.d2>0?'+':'')+M.d2.toFixed(2):'—'}</dd>
+ ${O?`<dt>One-trick record</dt><dd>${O.wins}–${O.games-O.wins} (${pct(O.wr)})</dd><dt>One-trick gold @15</dt><dd>${signed(O.gd15)}</dd>`:''}
+ ${EG?`<dt>Gold @10 (Riot timelines)</dt><dd>${signed(EG.gd10)}</dd><dt>Deaths before 14:00</dt><dd>${EG.deaths14.toFixed(1)}</dd>`:''}
+ ${FB?`<dt>Quinn gets first blood</dt><dd>${pct(FB.got_fb)}</dd><dt>Quinn gives first blood</dt><dd>${pct(FB.fb_victim)}</dd><dt>Typical first kill</dt><dd>${mmss(FB.first_kill_sec)}</dd>`:''}</dl>`;
+  const adj=D.adjustments[(M&&M.profile)||'']||'';
+  if(adj)h+=`<div class="${rating==='Hard'?'warn':'good'}"><b>General tip vs ${esc(M.profile)}:</b> ${esc(adj)}</div>`;
+  if(FB&&FB.wr_got_fb!=null&&FB.wr_other!=null&&Math.abs(FB.wr_got_fb-FB.wr_other)>=.08)h+=`<div class="${FB.wr_got_fb>FB.wr_other?'good':'warn'}">Getting first blood here moves one-tricks from ${pct(FB.wr_other)} to ${pct(FB.wr_got_fb)} win rate.</div>`}
+ const J=st.role==='Top'&&st.team[1]?D.enemy_junglers[st.team[1]]:null;
+ if(J)h+=`<div class="${J.gank_deaths14>=1.1?'warn':'good'}">${esc(st.team[1])} ganked one-tricks for ${J.gank_deaths14.toFixed(2)} deaths before 14:00 per game (${J.games} games, ${pct(J.wr)} WR). ${J.gank_deaths14>=1.1?'Ward early and hold E for their engage.':'A lighter gank threat than average.'}</div>`;
+ $('pMatch').innerHTML=h;
+ // runes panel
+ const lv=[...Array(15)].map((_,i)=>`<div>${i+1}</div>`).join('');
+ $('pRunes').innerHTML=`<h3>Runes, spells, skills</h3><dl><dt>Keystone</dt><dd>${esc(x.ks)}</dd><dt>Summoners</dt><dd>${esc(x.spells)}</dd><dt>Skill max</dt><dd>${esc((x.prio||'').replace(/\s*\(.*\)/,''))}</dd></dl>
+ <p style="font-size:14px;margin:10px 0 0"><b>Rune trees (${st.region}):</b> ${esc(x.runes||'—')}</p><p style="font-size:14px;color:var(--mute);margin:6px 0 0">${esc(x.ksWhy)}.${x.ksAlt?` ${esc(x.ksAlt)}.`:''}${x.spellAlt?` ${esc(x.spellAlt)}.`:''}</p>
+ <div class="skills">${x.skills.map(s=>`<div class="${esc(s)}">${esc(s)}</div>`).join('')}</div><div class="lvls">${lv}</div>`;
+ // why panel
+ const c=x.c,bars=[['AP threats',c.ap],['AD threats',c.ad],['Tanks',c.tank],['Healers',c.heal],['Assassins',c.ass],['Heavy CC',c.cc]];
+ $('pWhy').innerHTML=`<h3>Why this build</h3><ul class="why">${x.why.map(([t,s])=>`<li>${t} ${s}</li>`).join('')}</ul>
+ <div class="bars" aria-label="Enemy team profile">${bars.map(([l,v])=>`<div class="bar"><span>${l}</span><i><b style="width:${Math.min(100,v/5*100)}%"></b></i><span>${v%1?v.toFixed(1):v}</span></div>`).join('')}</div>
+ <p style="font-size:13px;color:var(--mute);margin:10px 0 0">${c.n} of 5 enemies entered.</p>`;
+ $('copy').dataset.text=`Quinn ${st.role==='Middle'?'Mid':st.role} vs ${x.opp||'—'} (${st.region}): ${x.start} > ${x.items[0]} > ${x.boots} > ${x.items[1]} > ${x.items[2]} > ${x.late.join(' > ')} | ${x.ks}, ${x.spells} | Max ${(x.prio||'').replace(/\s*\(.*\)/,'')}`;
+}
+
+$('ex').onclick=()=>{st.team=[...EXAMPLE];render()};
+$('clear').onclick=()=>{st.team=["","","","",""];render()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('copy').dataset.text||'');$('status').textContent='Build copied.'}catch(e){$('status').textContent='Copy was blocked; select the path above instead.'}};
+const ro=new ResizeObserver(()=>drawFlight());ro.observe($('nodes'));
+$('champs').innerHTML=CH.map(c=>`<option value="${esc(c.n)}">`).join('');
+if(!st.team.some(Boolean))st.team=[...EXAMPLE];
+render();
+fetch('data/quinn.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{D=d;
+ $('status').textContent=st.team.join('')===EXAMPLE.join('')?'Example team loaded; change any slot.':'';
+ $('foot').innerHTML=`<p><b>Data.</b> Matchups and region builds: LoLalytics Diamond+, NA/EUW/KR, patch 16.23. One-trick builds: onetricks.gg, Master+ NA/EUW/KR, Season 2026 (recent = 16.20+). First blood, gold and gank stats: Riot API match timelines for ${esc((String(d.sources.riot||'').match(/[\d,]+/)||['about 2,000'])[0])} one-trick top games, patches 16.17–16.21. Data file built ${esc(d.generated)}. 'Comp rule' choices are general itemization logic, not statistics.</p>
+ <p>Sources: <a href="https://lolalytics.com/lol/quinn/build/">LoLalytics</a> · <a href="https://www.onetricks.gg/champions/builds/Quinn">onetricks.gg</a> · <a href="https://developer.riotgames.com/">Riot Games API</a></p>
+ <p>Quinn Build Planner isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>`;
+ render()}).catch(e=>{$('status').textContent='Could not load data/quinn.json ('+e.message+'). If you opened index.html from disk, serve the folder instead (see README).'});
+}
+</script>
+</body>
+</html>

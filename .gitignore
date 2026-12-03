@@ -1,0 +1,9 @@
+# Riot API cache (about 2 GB) and raw pulls
+riot_cache/
+*.csv
+*.xlsx
+!data/*.json
+# Never commit API keys
+.env
+*.key
+__pycache__/
